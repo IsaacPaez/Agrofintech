@@ -200,7 +200,7 @@ export default function CollaboratorsList({ businessId }: { businessId: string }
 
   useEffect(() => {
     loadCollaborators();
-  }, [businessId]);
+  }, [businessId, loadCollaborators]);
 
   if (loading) {
     return (

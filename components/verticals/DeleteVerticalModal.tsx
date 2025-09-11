@@ -1,7 +1,7 @@
-// components/verticals/DeleteVerticalModal.tsx
+// import React, { useState, useEffect, useCallback } from 'react';omponents/verticals/DeleteVerticalModal.tsx
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { X, AlertTriangle, Trash2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -32,13 +32,7 @@ export default function DeleteVerticalModal({
   const [hardDelete, setHardDelete] = useState(false);
   const supabase = createClient();
 
-  useEffect(() => {
-    if (isOpen && verticalId) {
-      fetchRelatedData();
-    }
-  }, [isOpen, verticalId]);
-
-  const fetchRelatedData = async () => {
+  const fetchRelatedData = useCallback(async () => {
     setLoading(true);
     try {
       // Obtener información de la vertical
@@ -93,7 +87,13 @@ export default function DeleteVerticalModal({
     } finally {
       setLoading(false);
     }
-  };
+  }, [verticalId, supabase]);
+
+  useEffect(() => {
+    if (isOpen && verticalId) {
+      fetchRelatedData();
+    }
+  }, [isOpen, verticalId, fetchRelatedData]);
 
   const handleConfirm = () => {
     onConfirm(hardDelete);
@@ -124,7 +124,7 @@ export default function DeleteVerticalModal({
           <div className="text-center">
             <Trash2 className="h-12 w-12 text-red-500 mx-auto mb-3" />
             <p className="text-gray-900 font-medium">
-              ¿Estás seguro de que deseas eliminar la vertical "{verticalName}"?
+              ¿Estás seguro de que deseas eliminar la vertical &quot;{verticalName}&quot;?
             </p>
           </div>
 

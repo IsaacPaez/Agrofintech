@@ -21,7 +21,7 @@ export default function VerticalsList({ businessId, refreshTrigger }: VerticalsL
 
   React.useEffect(() => {
     fetchVerticals();
-  }, [refreshTrigger]);
+  }, [refreshTrigger, fetchVerticals]);
 
   const handleDelete = (verticalId: string) => {
     const vertical = verticals.find(v => v.id === verticalId);

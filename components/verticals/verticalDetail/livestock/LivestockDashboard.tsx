@@ -1,0 +1,302 @@
+// LivestockDashboard.tsx - Dashboard principal del sistema livestock
+"use client";
+
+import React, { useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { 
+  Plus, 
+  BarChart3, 
+  Users, 
+  DollarSign,
+  Activity
+} from 'lucide-react';
+import { type LivestockCow, type LivestockFilterOptions } from './types';
+import { useLivestockData } from './hooks/useLivestockData';
+import LivestockStatsComponent from './components/LivestockStats';
+import LivestockTable from './components/LivestockTable';
+import LivestockForm from './components/LivestockForm';
+import LivestockDetail from './components/LivestockDetail';
+
+interface LivestockDashboardProps {
+  businessId: string;
+  verticalId: string;
+  verticalName?: string;
+  customization?: {
+    title?: string;
+    description?: string;
+    enabledFeatures?: string[];
+    customColumns?: string[];
+  };
+}
+
+export default function LivestockDashboard({
+  businessId,
+  verticalId,
+  verticalName = 'Ganado',
+  customization = {}
+}: LivestockDashboardProps) {
+  const { 
+    cows, 
+    loading, 
+    error, 
+    stats, 
+    // addCow, // comentado hasta que se use
+    updateCow, 
+    deleteCow, 
+    refetch 
+  } = useLivestockData(businessId, verticalId);  const [activeTab, setActiveTab] = useState<'overview' | 'animals' | 'analytics'>('overview');
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [editingCow, setEditingCow] = useState<LivestockCow | null>(null);
+  const [selectedCowId, setSelectedCowId] = useState<string | null>(null);
+  const [filters] = useState<LivestockFilterOptions>({});
+
+  const handleAddCow = async (/* cowData: LivestockCow */) => {
+    try {
+      // La función addCow del hook ya maneja la inserción
+      // Solo necesitamos cerrar el formulario, el hook actualizará el estado
+      setShowAddForm(false);
+      // Refrescar los datos para asegurar sincronización
+      await refetch();
+    } catch (error) {
+      console.error('Error adding cow:', error);
+    }
+  };
+
+  const handleEditCow = async (cowData: LivestockCow) => {
+    if (!editingCow) return;
+    
+    try {
+      await updateCow(editingCow.id, cowData);
+      setEditingCow(null);
+    } catch (error) {
+      console.error('Error updating cow:', error);
+    }
+  };
+
+  const handleDeleteCow = async (cowId: string) => {
+    if (!confirm('¿Estás seguro de que quieres eliminar este animal?')) return;
+    
+    try {
+      await deleteCow(cowId);
+    } catch (error) {
+      console.error('Error deleting cow:', error);
+    }
+  };
+
+  const defaultColumns = ['tag', 'name', 'breed', 'age', 'status', 'price', 'acquisition_date'];
+  const tableColumns = customization.customColumns || defaultColumns;
+
+  if (error) {
+    return (
+      <Card>
+        <CardContent className="text-center py-8">
+          <p className="text-red-600">Error: {error}</p>
+          <Button onClick={refetch} className="mt-4">
+            Reintentar
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">
+            {customization.title || `Gestión de ${verticalName}`}
+          </h1>
+          {customization.description && (
+            <p className="text-gray-600 mt-1">{customization.description}</p>
+          )}
+        </div>
+        <Button onClick={() => setShowAddForm(true)} className="flex items-center gap-2">
+          <Plus className="h-4 w-4" />
+          Agregar Animal
+        </Button>
+      </div>
+
+      {/* Navigation Tabs */}
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'overview' | 'animals' | 'analytics')}>
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="overview" className="flex items-center gap-2">
+            <Activity className="h-4 w-4" />
+            Resumen
+          </TabsTrigger>
+          <TabsTrigger value="animals" className="flex items-center gap-2">
+            <Users className="h-4 w-4" />
+            Animales
+          </TabsTrigger>
+          <TabsTrigger value="analytics" className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4" />
+            Análisis
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Overview Tab */}
+        <TabsContent value="overview" className="space-y-6">
+          {/* Statistics */}
+          <LivestockStatsComponent stats={stats} loading={loading} />
+
+          {/* Recent Activity */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Animales Recientes</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <div className="space-y-3">
+                    {[...Array(3)].map((_, i) => (
+                      <div key={i} className="animate-pulse">
+                        <div className="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
+                        <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+                      </div>
+                    ))}
+                  </div>
+                ) : cows.length > 0 ? (
+                  <div className="space-y-3">
+                    {cows.slice(0, 5).map((cow: LivestockCow) => (
+                      <div key={cow.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <div>
+                          <p className="font-medium">{cow.name || 'Sin nombre'}</p>
+                          <p className="text-sm text-gray-600">#{cow.tag} • {cow.breed}</p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSelectedCowId(cow.id)}
+                        >
+                          Ver
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-gray-500 text-center py-4">
+                    No hay animales registrados aún
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Acciones Rápidas</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  onClick={() => setShowAddForm(true)}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Registrar Nuevo Animal
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  onClick={() => setActiveTab('animals')}
+                >
+                  <Users className="h-4 w-4 mr-2" />
+                  Ver Todos los Animales
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="w-full justify-start"
+                  onClick={() => setActiveTab('analytics')}
+                >
+                  <BarChart3 className="h-4 w-4 mr-2" />
+                  Ver Reportes
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        {/* Animals Tab */}
+        <TabsContent value="animals" className="space-y-6">
+          <LivestockTable
+            cows={cows}
+            loading={loading}
+            businessId={businessId}
+            verticalId={verticalId}
+            filters={filters}
+            columns={tableColumns}
+            refreshTrigger={0}
+            onRefresh={refetch}
+            onAdd={() => setShowAddForm(true)}
+            onEdit={setEditingCow}
+            onDelete={handleDeleteCow}
+            onViewDetails={setSelectedCowId}
+          />
+        </TabsContent>
+
+        {/* Analytics Tab */}
+        <TabsContent value="analytics" className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Distribución por Estado</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8 text-gray-500">
+                  <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Gráficos de análisis en desarrollo</p>
+                  <p className="text-sm mt-2">
+                    Próximamente: distribución por edad, raza, estado reproductivo, etc.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Tendencias de Crecimiento</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-8 text-gray-500">
+                  <DollarSign className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Análisis financiero en desarrollo</p>
+                  <p className="text-sm mt-2">
+                    Próximamente: ROI, costos por animal, proyecciones, etc.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* Modals */}
+      <LivestockForm
+        businessId={businessId}
+        verticalId={verticalId}
+        isOpen={showAddForm}
+        onClose={() => setShowAddForm(false)}
+        onSuccess={handleAddCow}
+      />
+
+      <LivestockForm
+        businessId={businessId}
+        verticalId={verticalId}
+        cow={editingCow || undefined}
+        isOpen={!!editingCow}
+        onClose={() => setEditingCow(null)}
+        onSuccess={handleEditCow}
+      />
+
+      {selectedCowId && (
+        <LivestockDetail
+          cowId={selectedCowId}
+          businessId={businessId}
+          isOpen={!!selectedCowId}
+          onClose={() => setSelectedCowId(null)}
+        />
+      )}
+    </div>
+  );
+}

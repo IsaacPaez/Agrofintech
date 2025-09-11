@@ -49,7 +49,7 @@ export function useVerticals(businessId: string) {
             // Si la función existe y funciona, terminar aquí
             return;
           }
-        } catch (functionError) {
+        } catch {
           console.log('Función de base de datos no disponible, usando método manual');
         }
 
