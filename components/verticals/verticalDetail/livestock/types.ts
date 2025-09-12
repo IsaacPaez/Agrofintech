@@ -2,7 +2,8 @@
 export interface LivestockCow {
   id: string;
   business_id: string;
-  vertical_id?: string;
+  vertical_id?: string; // Mantenemos para compatibilidad
+  vertical_ids?: string[]; // Nuevo campo array
   tag: string;
   name: string;
   breed: string;
@@ -83,7 +84,7 @@ export interface LivestockFilterOptions {
 // Props para componentes comunes
 export interface LivestockTableProps {
   businessId: string;
-  verticalId: string;
+  verticalId?: string; // Opcional
   refreshTrigger: number;
   onRefresh: () => void;
   filters?: LivestockFilterOptions;
@@ -93,7 +94,7 @@ export interface LivestockTableProps {
 
 export interface LivestockFormProps {
   businessId: string;
-  verticalId: string;
+  verticalId?: string; // Opcional
   cow?: LivestockCow; // para edición
   isOpen: boolean;
   onClose: () => void;

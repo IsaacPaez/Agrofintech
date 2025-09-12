@@ -33,13 +33,13 @@ export default function GeneralInfoTab({ cow }: GeneralInfoTabProps) {
     children: React.ReactNode; 
   }) => (
     <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-lg flex items-center gap-2 text-gray-800">
+      <CardHeader className="pb-2 sm:pb-3">
+        <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-gray-800">
           {icon}
           {title}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-2 sm:space-y-3">
         {children}
       </CardContent>
     </Card>
@@ -54,16 +54,16 @@ export default function GeneralInfoTab({ cow }: GeneralInfoTabProps) {
     value: React.ReactNode; 
     highlight?: boolean; 
   }) => (
-    <div className="flex justify-between items-center py-2 border-b border-gray-100 last:border-0">
-      <span className="text-sm text-gray-600 font-medium">{label}:</span>
-      <span className={`text-sm ${highlight ? 'font-semibold text-gray-900' : 'text-gray-800'}`}>
+    <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center py-2 border-b border-gray-100 last:border-0 space-y-1 sm:space-y-0">
+      <span className="text-xs sm:text-sm text-gray-600 font-medium">{label}:</span>
+      <span className={`text-xs sm:text-sm ${highlight ? 'font-semibold text-gray-900' : 'text-gray-800'}`}>
         {value}
       </span>
     </div>
   );
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
       <InfoCard
         title="Información Básica"
         icon={<FileText className="h-5 w-5 text-blue-600" />}
@@ -108,12 +108,12 @@ export default function GeneralInfoTab({ cow }: GeneralInfoTabProps) {
       </InfoCard>
 
       {cow.notes && (
-        <div className="lg:col-span-2">
+        <div className="md:col-span-2">
           <InfoCard
             title="Notas y Observaciones"
             icon={<FileText className="h-5 w-5 text-purple-600" />}
           >
-            <div className="bg-gray-50 rounded-lg p-4">
+            <div className="bg-gray-50 rounded-lg p-3 md:p-4">
               <p className="text-sm text-gray-700 whitespace-pre-wrap">
                 {cow.notes}
               </p>

@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { LivestockCow, LivestockStats, LivestockFilterOptions } from '../types';
 
-export const useLivestockData = (businessId: string, verticalId: string) => {
+export const useLivestockData = (businessId: string, verticalId?: string) => {
   const [cows, setCows] = useState<LivestockCow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -22,9 +22,9 @@ export const useLivestockData = (businessId: string, verticalId: string) => {
         .select('*')
         .eq('business_id', businessId);
 
-      // Filtrar por vertical_id si está disponible
+      // Filtrar por vertical_id usando el array vertical_ids
       if (verticalId) {
-        query = query.eq('vertical_id', verticalId);
+        query = query.contains('vertical_ids', [verticalId]);
       }
 
       // Aplicar filtros

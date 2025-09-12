@@ -1,21 +1,15 @@
-// components/LivestockTable.tsx - Tabla principal de ganado
+// LivestockTable.tsx - Componente principal elegante y responsive
 "use client";
 
 import React, { useState, useMemo } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { type LivestockCow, type LivestockTableProps } from '../types';
-import { 
-  filterCows,
-  sortCows,
-  exportCowsToCSV,
-  downloadCSV
-} from '../utils';
-import { 
-  TableHeader,
-  TableFilters,
-  TableColumns,
-  TableRows
-} from './table';
+import { ViewToggle } from './ViewToggle';
+import { LivestockGrid } from './LivestockGrid';
+import { CompactTable } from './CompactTable';
+import TableFilters from './table/TableFilters';
+import { TablePagination } from './TablePagination';
+import AssignVerticalModal from './AssignVerticalModal';
 
 interface ExtendedLivestockTableProps extends LivestockTableProps {
   cows: LivestockCow[];
@@ -36,151 +30,166 @@ interface FilterValues {
 export default function LivestockTable({
   cows,
   loading,
+  businessId,
   filters: externalFilters,
   showActions = true,
-  columns = ['tag', 'name', 'breed', 'age', 'status', 'price', 'acquisition_date'],
   onAdd,
   onEdit,
-  onDelete,
   onViewDetails,
   onRefresh
 }: ExtendedLivestockTableProps) {
+  // Estados principales
+  const [view, setView] = useState<'grid' | 'table'>('grid');
   const [searchTerm, setSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState<string>('created_at');
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
   const [showFilters, setShowFilters] = useState(false);
   const [internalFilters, setInternalFilters] = useState<FilterValues>({});
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(12);
+  const [selectedCowForVerticals, setSelectedCowForVerticals] = useState<LivestockCow | null>(null);
 
   // Combinar filtros externos e internos
-  const combinedFilters = useMemo(() => ({ ...externalFilters, ...internalFilters }), [externalFilters, internalFilters]);
+  const combinedFilters = useMemo(() => ({
+    ...externalFilters,
+    ...internalFilters
+  }), [externalFilters, internalFilters]);
 
-  // Obtener razas disponibles para el filtro
+  // Obtener razas disponibles para filtros
   const availableBreeds = useMemo(() => {
-    const breeds = [...new Set(cows.map(cow => cow.breed))];
+    const breeds = [...new Set(cows.map(cow => cow.breed).filter(Boolean))];
     return breeds.sort();
   }, [cows]);
 
-  // Filtrar y ordenar datos
+  // Procesar datos: filtrar, buscar y ordenar
   const processedCows = useMemo(() => {
-    let filtered = filterCows(cows, searchTerm);
+    let filtered = cows.filter((cow: LivestockCow) => {
+      // Filtrar por estado si está especificado
+      if (combinedFilters.status && cow.status !== combinedFilters.status) {
+        return false;
+      }
+      
+      // Filtrar por raza si está especificado
+      if (combinedFilters.breed && cow.breed !== combinedFilters.breed) {
+        return false;
+      }
+      
+      return true;
+    });
     
-    // Aplicar filtros de estado
-    if (combinedFilters?.status && combinedFilters.status !== 'all') {
-      filtered = filtered.filter(cow => cow.status === combinedFilters.status);
-    }
-    
-    // Aplicar filtros de raza
-    if (combinedFilters?.breed) {
-      filtered = filtered.filter(cow => 
-        cow.breed.toLowerCase().includes(combinedFilters.breed!.toLowerCase())
+    // Aplicar búsqueda
+    if (searchTerm.trim()) {
+      const term = searchTerm.toLowerCase();
+      filtered = filtered.filter((cow: LivestockCow) =>
+        cow.tag.toLowerCase().includes(term) ||
+        cow.name?.toLowerCase().includes(term) ||
+        cow.breed.toLowerCase().includes(term)
       );
     }
 
-    // Aplicar filtros de edad
-    if (combinedFilters?.minAge !== undefined) {
-      filtered = filtered.filter(cow => {
-        if (!cow.birth_date) return false; // Excluir animales sin fecha de nacimiento
-        try {
-          const birthDate = new Date(cow.birth_date);
-          if (isNaN(birthDate.getTime())) return false; // Excluir fechas inválidas
-          const age = new Date().getFullYear() - birthDate.getFullYear();
-          return age >= combinedFilters.minAge!;
-        } catch {
-          return false;
-        }
-      });
-    }
+    // Aplicar ordenamiento por fecha de creación (más recientes primero)
+    return filtered.sort((a: LivestockCow, b: LivestockCow) => {
+      const aDate = new Date(a.created_at);
+      const bDate = new Date(b.created_at);
+      return bDate.getTime() - aDate.getTime();
+    });
+  }, [cows, combinedFilters, searchTerm]);
 
-    if (combinedFilters?.maxAge !== undefined) {
-      filtered = filtered.filter(cow => {
-        if (!cow.birth_date) return false; // Excluir animales sin fecha de nacimiento
-        try {
-          const birthDate = new Date(cow.birth_date);
-          if (isNaN(birthDate.getTime())) return false; // Excluir fechas inválidas
-          const age = new Date().getFullYear() - birthDate.getFullYear();
-          return age <= combinedFilters.maxAge!;
-        } catch {
-          return false;
-        }
-      });
-    }
+  // Paginación
+  const totalItems = processedCows.length;
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const paginatedCows = processedCows.slice(startIndex, startIndex + itemsPerPage);
 
-    return sortCows(filtered, sortBy, sortOrder);
-  }, [cows, searchTerm, combinedFilters, sortBy, sortOrder]);
+  // Resetear página cuando cambian los filtros
+  React.useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, internalFilters]);
 
-  const handleSort = (column: string) => {
-    if (sortBy === column) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-    } else {
-      setSortBy(column);
-      setSortOrder('asc');
-    }
-  };
-
+  // Manejadores
   const handleExport = () => {
-    const csvContent = exportCowsToCSV(processedCows);
-    const filename = `ganado-${new Date().toISOString().split('T')[0]}.csv`;
-    downloadCSV(csvContent, filename);
+    // Implementar exportación
+    console.log('Exporting data...');
   };
 
-  if (loading) {
-    return (
-      <Card className="w-full">
-        <CardContent className="p-6">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-gray-500">Cargando...</div>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
+  const handleItemsPerPageChange = (newItemsPerPage: number) => {
+    setItemsPerPage(newItemsPerPage);
+    setCurrentPage(1);
+  };
 
   return (
-    <Card className="w-full">
-      <TableHeader
-        title="Lista de Ganado"
-        totalCount={processedCows.length}
+    <Card className="w-full overflow-hidden shadow-sm">
+      {/* Header con controles */}
+      <ViewToggle
+        view={view}
+        onViewChange={setView}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
         showFilters={showFilters}
         onToggleFilters={() => setShowFilters(!showFilters)}
         onAdd={onAdd}
         onExport={handleExport}
-        onRefresh={onRefresh}
+        totalCount={totalItems}
         loading={loading}
       />
 
+      {/* Filtros */}
       {showFilters && (
-        <TableFilters
-          filters={internalFilters}
-          onFiltersChange={setInternalFilters}
-          availableBreeds={availableBreeds}
-        />
+        <div className="border-t border-gray-200 bg-gray-50">
+          <TableFilters
+            filters={internalFilters}
+            onFiltersChange={setInternalFilters}
+            availableBreeds={availableBreeds}
+          />
+        </div>
       )}
 
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <TableColumns
-              columns={columns}
-              showActions={showActions}
-              sortBy={sortBy}
-              sortOrder={sortOrder}
-              onSort={handleSort}
-            />
-            <tbody className="bg-white divide-y divide-gray-200">
-              <TableRows
-                cows={processedCows}
-                columns={columns}
-                showActions={showActions}
-                onEdit={onEdit}
-                onDelete={onDelete}
-                onViewDetails={onViewDetails}
-              />
-            </tbody>
-          </table>
+      {/* Contenido principal */}
+      <div className="bg-white">
+        {view === 'grid' ? (
+          <LivestockGrid
+            cows={paginatedCows}
+            onViewDetails={onViewDetails}
+            onAssignVerticals={setSelectedCowForVerticals}
+            onEdit={onEdit}
+            showActions={showActions}
+            loading={loading}
+          />
+        ) : (
+          <CompactTable
+            cows={paginatedCows}
+            onViewDetails={onViewDetails}
+            onAssignVerticals={setSelectedCowForVerticals}
+            onEdit={onEdit}
+            showActions={showActions}
+            loading={loading}
+          />
+        )}
+      </div>
+
+      {/* Paginación */}
+      {totalItems > 0 && (
+        <div className="border-t border-gray-200 bg-white">
+          <TablePagination
+            totalItems={totalItems}
+            itemsPerPage={itemsPerPage}
+            currentPage={currentPage}
+            onPageChange={setCurrentPage}
+            onItemsPerPageChange={handleItemsPerPageChange}
+          />
         </div>
-      </CardContent>
+      )}
+
+      {/* Modal para asignar verticales */}
+      {selectedCowForVerticals && (
+        <AssignVerticalModal
+          isOpen={!!selectedCowForVerticals}
+          onClose={() => setSelectedCowForVerticals(null)}
+          cow={selectedCowForVerticals}
+          businessId={businessId}
+          onSuccess={() => {
+            onRefresh?.();
+            setSelectedCowForVerticals(null);
+          }}
+        />
+      )}
     </Card>
   );
 }

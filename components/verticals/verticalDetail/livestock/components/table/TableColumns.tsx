@@ -34,7 +34,8 @@ export default function TableColumns({
     age: { label: 'Edad', sortable: true },
     status: { label: 'Estado', sortable: true },
     price: { label: 'Precio', sortable: true },
-    acquisition_date: { label: 'Fecha Adquisición', sortable: true }
+    acquisition_date: { label: 'Fecha Adquisición', sortable: true },
+    verticals: { label: 'Verticales', sortable: false }
   };
 
   const SortIcon = ({ column }: { column: string }) => {

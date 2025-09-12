@@ -4,7 +4,7 @@
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Edit, Trash2, Eye } from 'lucide-react';
+import { Edit, Trash2, Eye, Building2 } from 'lucide-react';
 import { type LivestockCow } from '../../types';
 import { 
   calculateAge, 
@@ -21,6 +21,7 @@ interface TableRowsProps {
   onEdit?: (cow: LivestockCow) => void;
   onDelete?: (cowId: string) => void;
   onViewDetails?: (cowId: string) => void;
+  onAssignVerticals?: (cow: LivestockCow) => void;
 }
 
 export default function TableRows({
@@ -29,7 +30,8 @@ export default function TableRows({
   showActions,
   onEdit,
   onDelete,
-  onViewDetails
+  onViewDetails,
+  onAssignVerticals
 }: TableRowsProps) {
   const renderCellContent = (cow: LivestockCow, column: string) => {
     switch (column) {
@@ -85,6 +87,25 @@ export default function TableRows({
           </span>
         );
       
+      case 'verticals':
+        return (
+          <div className="flex flex-wrap gap-1 max-w-48">
+            {cow.vertical_ids && cow.vertical_ids.length > 0 ? (
+              cow.vertical_ids.map((verticalId) => (
+                <Badge 
+                  key={verticalId} 
+                  variant="outline" 
+                  className="text-xs font-normal"
+                >
+                  {verticalId.slice(0, 8)}...
+                </Badge>
+              ))
+            ) : (
+              <span className="text-gray-400 text-sm italic">Sin asignar</span>
+            )}
+          </div>
+        );
+      
       default:
         return '-';
     }
@@ -127,6 +148,18 @@ export default function TableRows({
                     className="h-8 w-8 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
                   >
                     <Eye className="h-4 w-4" />
+                  </Button>
+                )}
+                
+                {onAssignVerticals && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onAssignVerticals(cow)}
+                    className="h-8 w-8 p-0 text-purple-600 hover:text-purple-700 hover:bg-purple-50"
+                    title="Asignar a verticales"
+                  >
+                    <Building2 className="h-4 w-4" />
                   </Button>
                 )}
                 

@@ -10,8 +10,10 @@ import {
   BarChart3, 
   Users, 
   DollarSign,
-  Activity
+  Activity,
+  ArrowLeft
 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { type LivestockCow, type LivestockFilterOptions } from './types';
 import { useLivestockData } from './hooks/useLivestockData';
 import LivestockStatsComponent from './components/LivestockStats';
@@ -21,7 +23,7 @@ import LivestockDetail from './components/LivestockDetail';
 
 interface LivestockDashboardProps {
   businessId: string;
-  verticalId: string;
+  verticalId?: string; // Opcional para mostrar todas las vacas
   verticalName?: string;
   customization?: {
     title?: string;
@@ -37,6 +39,8 @@ export default function LivestockDashboard({
   verticalName = 'Ganado',
   customization = {}
 }: LivestockDashboardProps) {
+  const router = useRouter();
+  
   const { 
     cows, 
     loading, 
@@ -85,7 +89,7 @@ export default function LivestockDashboard({
     }
   };
 
-  const defaultColumns = ['tag', 'name', 'breed', 'age', 'status', 'price', 'acquisition_date'];
+  const defaultColumns = ['tag', 'name', 'breed', 'age', 'status', 'verticals', 'acquisition_date'];
   const tableColumns = customization.customColumns || defaultColumns;
 
   if (error) {
@@ -102,37 +106,62 @@ export default function LivestockDashboard({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6 p-4 sm:p-0">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            {customization.title || `Gestión de ${verticalName}`}
-          </h1>
-          {customization.description && (
-            <p className="text-gray-600 mt-1">{customization.description}</p>
-          )}
+      <div className="space-y-3 sm:space-y-4">
+        {/* Back button */}
+        <div className="flex items-center">
+          <Button
+            variant="ghost"
+            onClick={() => router.push(`/business/${businessId}/verticals`)}
+            className="flex items-center gap-2 text-gray-600 hover:text-gray-900 px-0 text-sm sm:text-base"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden sm:inline">Volver al negocio</span>
+            <span className="sm:hidden">Volver</span>
+          </Button>
         </div>
-        <Button onClick={() => setShowAddForm(true)} className="flex items-center gap-2">
-          <Plus className="h-4 w-4" />
-          Agregar Animal
-        </Button>
+        
+        {/* Title section */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 truncate">
+              {customization.title || `Gestión de ${verticalName}`}
+            </h1>
+            {customization.description ? (
+              <p className="text-gray-600 mt-1">{customization.description}</p>
+            ) : (
+              <p className="text-gray-600 mt-1 text-sm sm:text-base">Sistema integral para la gestión de tu rebaño</p>
+            )}
+          </div>
+          <div className="flex-shrink-0">
+            <Button 
+              onClick={() => setShowAddForm(true)} 
+              className="flex items-center gap-2 w-full sm:w-auto text-sm sm:text-base"
+              size="sm"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Agregar Animal</span>
+              <span className="sm:hidden">Agregar</span>
+            </Button>
+          </div>
+        </div>
       </div>
 
       {/* Navigation Tabs */}
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'overview' | 'animals' | 'analytics')}>
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="overview" className="flex items-center gap-2">
-            <Activity className="h-4 w-4" />
-            Resumen
+        <TabsList className="grid w-full grid-cols-3 h-auto">
+          <TabsTrigger value="overview" className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 text-xs sm:text-sm">
+            <Activity className="h-3 w-3 sm:h-4 sm:w-4" />
+            <span>Resumen</span>
           </TabsTrigger>
-          <TabsTrigger value="animals" className="flex items-center gap-2">
-            <Users className="h-4 w-4" />
-            Animales
+          <TabsTrigger value="animals" className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 text-xs sm:text-sm">
+            <Users className="h-3 w-3 sm:h-4 sm:w-4" />
+            <span>Animales</span>
           </TabsTrigger>
-          <TabsTrigger value="analytics" className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4" />
-            Análisis
+          <TabsTrigger value="analytics" className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 text-xs sm:text-sm">
+            <BarChart3 className="h-3 w-3 sm:h-4 sm:w-4" />
+            <span>Análisis</span>
           </TabsTrigger>
         </TabsList>
 
@@ -274,7 +303,7 @@ export default function LivestockDashboard({
       {/* Modals */}
       <LivestockForm
         businessId={businessId}
-        verticalId={verticalId}
+        verticalId={verticalId || undefined}
         isOpen={showAddForm}
         onClose={() => setShowAddForm(false)}
         onSuccess={handleAddCow}
@@ -282,7 +311,7 @@ export default function LivestockDashboard({
 
       <LivestockForm
         businessId={businessId}
-        verticalId={verticalId}
+        verticalId={verticalId || undefined}
         cow={editingCow || undefined}
         isOpen={!!editingCow}
         onClose={() => setEditingCow(null)}
