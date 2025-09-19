@@ -4,19 +4,33 @@
 import React from 'react';
 
 interface DetailTabsProps {
-  activeTab: 'general' | 'genealogy' | 'expenses';
-  onTabChange: (tab: 'general' | 'genealogy' | 'expenses') => void;
+  activeTab: 'general' | 'genealogy' | 'expenses' | 'specialization';
+  onTabChange: (tab: 'general' | 'genealogy' | 'expenses' | 'specialization') => void;
+  hasSpecialization?: boolean;
+  specializationLabel?: string;
 }
 
 export default function DetailTabs({
   activeTab,
-  onTabChange
+  onTabChange,
+  hasSpecialization = false,
+  specializationLabel = 'Especialización'
 }: DetailTabsProps) {
-  const tabs = [
+  const baseTabs = [
     { id: 'general', label: 'Información General', icon: 'ℹ️' },
     { id: 'genealogy', label: 'Genealogía', icon: '🧬' },
     { id: 'expenses', label: 'Gastos', icon: '💰' }
   ] as const;
+
+  const specializationTab = {
+    id: 'specialization',
+    label: specializationLabel,
+    icon: '📊'
+  } as const;
+
+  const tabs = hasSpecialization 
+    ? [specializationTab, ...baseTabs]
+    : baseTabs;
 
   return (
     <div className="border-b">
@@ -24,7 +38,7 @@ export default function DetailTabs({
         {tabs.map((tab) => (
           <button
             key={tab.id}
-            onClick={() => onTabChange(tab.id)}
+            onClick={() => onTabChange(tab.id as any)}
             className={`flex-shrink-0 py-3 sm:py-4 px-2 sm:px-1 border-b-2 font-medium text-xs sm:text-sm transition-colors ${
               activeTab === tab.id
                 ? 'border-blue-500 text-blue-600'
@@ -36,7 +50,9 @@ export default function DetailTabs({
               <span className="hidden sm:inline">{tab.label}</span>
               <span className="sm:hidden">
                 {tab.id === 'general' ? 'Info' : 
-                 tab.id === 'genealogy' ? 'Gen.' : 'Gastos'}
+                 tab.id === 'genealogy' ? 'Gen.' : 
+                 tab.id === 'expenses' ? 'Gastos' :
+                 tab.id === 'specialization' ? 'Esp.' : 'Tab'}
               </span>
             </span>
           </button>

@@ -107,3 +107,9 @@ export interface LivestockDetailProps {
   isOpen: boolean;
   onClose: () => void;
 }
+
+export interface VerticalInfo {
+  id: string;
+  name: string;
+  type?: string;
+}

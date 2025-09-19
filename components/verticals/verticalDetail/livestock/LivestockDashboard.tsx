@@ -16,15 +16,20 @@ import {
 import { useRouter } from 'next/navigation';
 import { type LivestockCow, type LivestockFilterOptions } from './types';
 import { useLivestockData } from './hooks/useLivestockData';
+import { useVerticalData } from './hooks/useVerticalData';
 import LivestockStatsComponent from './components/LivestockStats';
 import LivestockTable from './components/LivestockTable';
 import LivestockForm from './components/LivestockForm';
 import LivestockDetail from './components/LivestockDetail';
+import { DairySpecializationSimple } from './specializations/DairySpecializationSimple';
+import { CattleFatteningSpecialization } from './specializations/CattleFatteningSpecialization';
+import { EmbryoSpecialization } from './specializations/EmbryoSpecialization';
+import { BreedingSpecialization } from './specializations/BreedingSpecialization';
+import { mapVerticalNameToType, getVerticalDisplayName } from './utils/verticalMapping';
 
 interface LivestockDashboardProps {
   businessId: string;
-  verticalId?: string; // Opcional para mostrar todas las vacas
-  verticalName?: string;
+  verticalId: string; // Requerido para obtener datos de la vertical
   customization?: {
     title?: string;
     description?: string;
@@ -36,10 +41,17 @@ interface LivestockDashboardProps {
 export default function LivestockDashboard({
   businessId,
   verticalId,
-  verticalName = 'Ganado',
   customization = {}
 }: LivestockDashboardProps) {
   const router = useRouter();
+  
+  // Obtener datos reales de la vertical desde la base de datos
+  const { 
+    vertical, 
+    loading: verticalLoading, 
+    error: verticalError, 
+    updatePrice: updateVerticalPrice 
+  } = useVerticalData(verticalId);
   
   const { 
     cows, 
@@ -50,7 +62,26 @@ export default function LivestockDashboard({
     updateCow, 
     deleteCow, 
     refetch 
-  } = useLivestockData(businessId, verticalId);  const [activeTab, setActiveTab] = useState<'overview' | 'animals' | 'analytics'>('overview');
+  } = useLivestockData(businessId, verticalId);
+  
+  // Determinar si hay especialización disponible basado en los datos reales de la vertical
+  const verticalName = vertical?.name || '';
+  const specializationType = verticalName ? mapVerticalNameToType(verticalName) : null;
+  const hasSpecialization = specializationType !== null;
+  const specializationLabel = specializationType ? getVerticalDisplayName(specializationType) : 'Especialización';
+  
+  // 🔍 DEBUG: Logs para verificar la especialización
+  console.log('🔍 LivestockDashboard DEBUG:', {
+    vertical,
+    verticalName,
+    specializationType,
+    hasSpecialization,
+    specializationLabel
+  });
+  
+  // Establecer pestaña por defecto (especialización si está disponible)
+  const defaultTab = hasSpecialization ? 'specialization' : 'overview';
+  const [activeTab, setActiveTab] = useState<'overview' | 'specialization' | 'animals' | 'analytics'>(defaultTab);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingCow, setEditingCow] = useState<LivestockCow | null>(null);
   const [selectedCowId, setSelectedCowId] = useState<string | null>(null);
@@ -92,14 +123,26 @@ export default function LivestockDashboard({
   const defaultColumns = ['tag', 'name', 'breed', 'age', 'status', 'verticals', 'acquisition_date'];
   const tableColumns = customization.customColumns || defaultColumns;
 
-  if (error) {
+  // Manejo de errores
+  if (error || verticalError) {
     return (
       <Card>
         <CardContent className="text-center py-8">
-          <p className="text-red-600">Error: {error}</p>
+          <p className="text-red-600">Error: {error || verticalError}</p>
           <Button onClick={refetch} className="mt-4">
             Reintentar
           </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  // Mostrar loading si aún está cargando datos críticos
+  if (verticalLoading) {
+    return (
+      <Card>
+        <CardContent className="text-center py-8">
+          <p className="text-gray-600">Cargando información de la vertical...</p>
         </CardContent>
       </Card>
     );
@@ -126,7 +169,7 @@ export default function LivestockDashboard({
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
           <div className="min-w-0 flex-1">
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-gray-900 truncate">
-              {customization.title || `Gestión de ${verticalName}`}
+              {customization.title || `Gestión de ${verticalName || 'Ganado'}`}
             </h1>
             {customization.description ? (
               <p className="text-gray-600 mt-1">{customization.description}</p>
@@ -149,12 +192,19 @@ export default function LivestockDashboard({
       </div>
 
       {/* Navigation Tabs */}
-      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'overview' | 'animals' | 'analytics')}>
-        <TabsList className="grid w-full grid-cols-3 h-auto">
+      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'overview' | 'specialization' | 'animals' | 'analytics')}>
+        <TabsList className={`grid w-full ${hasSpecialization ? 'grid-cols-4' : 'grid-cols-3'} h-auto`}>
           <TabsTrigger value="overview" className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 text-xs sm:text-sm">
             <Activity className="h-3 w-3 sm:h-4 sm:w-4" />
             <span>Resumen</span>
           </TabsTrigger>
+          {hasSpecialization && (
+            <TabsTrigger value="specialization" className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 text-xs sm:text-sm">
+              <DollarSign className="h-3 w-3 sm:h-4 sm:w-4" />
+              <span className="hidden sm:inline">{specializationLabel}</span>
+              <span className="sm:hidden">Esp.</span>
+            </TabsTrigger>
+          )}
           <TabsTrigger value="animals" className="flex items-center gap-1 sm:gap-2 py-2 sm:py-3 text-xs sm:text-sm">
             <Users className="h-3 w-3 sm:h-4 sm:w-4" />
             <span>Animales</span>
@@ -245,6 +295,59 @@ export default function LivestockDashboard({
             </Card>
           </div>
         </TabsContent>
+
+        {/* Specialization Tab */}
+        {hasSpecialization && (
+          <TabsContent value="specialization" className="space-y-6">
+            <div className="bg-white rounded-lg border">
+              <div className="border-b border-gray-200 p-6">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-blue-50 rounded-lg">
+                    <DollarSign className="h-6 w-6 text-blue-600" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-semibold text-gray-800">
+                      Gestión de {specializationLabel}
+                    </h2>
+                    <p className="text-gray-600 text-sm">
+                      Métricas específicas y registros detallados para tu vertical de {specializationLabel.toLowerCase()}
+                    </p>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="p-6">
+                {/* RENDERIZADO DINÁMICO DE ESPECIALIZACIÓN */}
+                {specializationType === 'dairy' && (
+                  <DairySpecializationSimple 
+                    verticalId={verticalId}
+                    businessId={businessId}
+                    verticalPrice={vertical?.price}
+                    onPriceUpdate={updateVerticalPrice}
+                  />
+                )}
+                {specializationType === 'fattening' && (
+                  <CattleFatteningSpecialization
+                    verticalId={verticalId}
+                    businessId={businessId}
+                  />
+                )}
+                {specializationType === 'embryo' && (
+                  <EmbryoSpecialization
+                    verticalId={verticalId}
+                    businessId={businessId}
+                  />
+                )}
+                {specializationType === 'breeding' && (
+                  <BreedingSpecialization
+                    verticalId={verticalId}
+                    businessId={businessId}
+                  />
+                )}
+              </div>
+            </div>
+          </TabsContent>
+        )}
 
         {/* Animals Tab */}
         <TabsContent value="animals" className="space-y-6">

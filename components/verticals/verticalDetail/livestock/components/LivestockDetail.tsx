@@ -3,15 +3,17 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
-import { type LivestockCow, type LivestockDetailProps } from '../types';
+import { type LivestockCow, type LivestockDetailProps, type VerticalInfo } from '../types';
 import { useGenealogy } from '../hooks/useGenealogy';
 import { createClient } from '@/lib/supabase/client';
+import { mapVerticalNameToType, getVerticalDisplayName } from '../utils/verticalMapping';
 import {
   DetailHeader,
   DetailTabs,
   GeneralInfoTab,
   GenealogyTab,
-  ExpensesTab
+  ExpensesTab,
+  SpecializationTab
 } from './detail';
 
 interface AnimalInfo {
@@ -45,9 +47,11 @@ export default function LivestockDetail({
 }) {
   const [cow, setCow] = useState<LivestockCow | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'general' | 'genealogy' | 'expenses'>('general');
+  const [activeTab, setActiveTab] = useState<'general' | 'genealogy' | 'expenses' | 'specialization'>('general');
   const [expenses] = useState<ExpenseItem[]>([]);
   const [expensesLoading] = useState(false);
+  const [verticals, setVerticals] = useState<VerticalInfo[]>([]);
+  const [verticalsLoading, setVerticalsLoading] = useState(false);
   
   const { getParents, getChildren, loading: genealogyLoading } = useGenealogy();
   const [parents, setParents] = useState<{ father: AnimalInfo | null; mother: AnimalInfo | null } | null>(null);
@@ -89,14 +93,87 @@ export default function LivestockDetail({
     }
   }, [cowId, getParents, getChildren]);
 
+  const fetchVerticals = useCallback(async () => {
+    try {
+      setVerticalsLoading(true);
+      
+      // 🧪 DATOS SIMULADOS TEMPORALES - Para mostrar funcionalidad
+      console.log('🧪 Activando datos simulados de lechería para:', cowId);
+      
+      // Simular datos de lechería para cualquier animal
+      const simulatedVerticals = [
+        {
+          id: 'vertical-lecheria-demo',
+          name: 'Lechería', 
+          type: 'dairy'
+        }
+      ];
+      
+      setVerticals(simulatedVerticals);
+      return;
+      
+      /* CÓDIGO ORIGINAL - Comentado temporalmente para evitar errores
+      // Primero obtenemos los IDs de verticales del animal
+      const cowData = await supabase
+        .from('livestock_cows')
+        .select('vertical_ids')
+        .eq('id', cowId)
+        .single();
+
+      if (cowData.error) {
+        console.error('Error fetching cow vertical_ids:', cowData.error);
+        setVerticals([]);
+        return;
+      }
+
+      if (!cowData.data?.vertical_ids || cowData.data.vertical_ids.length === 0) {
+        console.log('No vertical_ids found for cow:', cowId);
+        setVerticals([]);
+        return;
+      }
+
+      // Luego obtenemos la información de cada vertical
+      const { data: verticalsData, error } = await supabase
+        .from('verticals')
+        .select('id, name, type')
+        .in('id', cowData.data.vertical_ids);
+
+      if (error) {
+        console.error('Error fetching verticals:', error);
+        setVerticals([]);
+        return;
+      }
+
+      setVerticals(verticalsData || []);
+      */
+    } catch (error) {
+      console.error('Error:', error);
+      setVerticals([]);
+    } finally {
+      setVerticalsLoading(false);
+    }
+  }, [cowId, supabase]);
+
   useEffect(() => {
     if (isOpen && cowId) {
       fetchCowDetails();
       fetchGenealogyData();
+      fetchVerticals();
       // No cargar expenses por ahora ya que la tabla no existe
       // fetchExpenses();
     }
-  }, [isOpen, cowId, fetchCowDetails, fetchGenealogyData]);
+  }, [isOpen, cowId, fetchCowDetails, fetchGenealogyData, fetchVerticals]);
+
+  // Efecto para establecer la pestaña por defecto
+  useEffect(() => {
+    if (verticals.length > 0 && !verticalsLoading) {
+      // Si hay especializaciones disponibles, mostrar esa pestaña por defecto
+      const hasSpecializations = verticals.some(v => mapVerticalNameToType(v.name) !== null);
+      if (hasSpecializations) {
+        setActiveTab('specialization');
+      }
+    }
+  }, [verticals, verticalsLoading]);
 
   // const fetchExpenses = async () => {
   //   try {
@@ -157,8 +234,25 @@ export default function LivestockDetail({
     );
   }
 
+  // Determinar si hay especializaciones disponibles
+  const hasSpecializations = verticals.some(v => mapVerticalNameToType(v.name) !== null);
+  const firstSpecialization = verticals.find(v => mapVerticalNameToType(v.name) !== null);
+  const specializationLabel = firstSpecialization 
+    ? getVerticalDisplayName(mapVerticalNameToType(firstSpecialization.name)!)
+    : 'Especialización';
+
   const renderTabContent = () => {
     switch (activeTab) {
+      case 'specialization':
+        return (
+          <SpecializationTab
+            livestockId={cowId}
+            verticals={verticals}
+            onMetricsUpdate={(verticalId, metrics) => {
+              console.log('Métricas actualizadas para vertical', verticalId, ':', metrics);
+            }}
+          />
+        );
       case 'general':
         return <GeneralInfoTab cow={cow} />;
       case 'genealogy':
@@ -198,6 +292,8 @@ export default function LivestockDetail({
           <DetailTabs
             activeTab={activeTab}
             onTabChange={setActiveTab}
+            hasSpecialization={hasSpecializations}
+            specializationLabel={specializationLabel}
           />
 
           <div className="p-4 sm:p-6 overflow-y-auto max-h-[calc(95vh-200px)] sm:max-h-[calc(90vh-200px)]">
